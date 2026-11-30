@@ -212,7 +212,7 @@ async function clickLoginButton(page) {
 // ─── Login handler ────────────────────────────────────────────────────────────
 
 async function handleLogin(page, credentials, jobId) {
-  log(jobId, '🔐 Navigating to login page…', { status: 'info' });
+  log(jobId, 'Navigating to login page…', { status: 'info' });
 
   // This is the only page.goto() allowed in the entire login flow.
   // All subsequent navigation must happen through clicking links on the page.
@@ -227,10 +227,10 @@ async function handleLogin(page, credentials, jobId) {
 
   const landingPageVisible = await studentLoginBtn.isVisible({ timeout: 5000 }).catch(() => false);
   if (landingPageVisible) {
-    log(jobId, '🖱️  Clicking Student Login…', { status: 'info' });
+    log(jobId, 'Clicking Student Login…', { status: 'info' });
     await studentLoginBtn.click();
     await page.waitForSelector('input[type="password"]', { timeout: 15000 });
-    log(jobId, '📋 Full login form loaded', { status: 'info' });
+    log(jobId, 'Full login form loaded', { status: 'info' });
   } else {
     await page.waitForSelector('input[type="password"]', { timeout: 15000 });
   }
@@ -404,7 +404,7 @@ async function handleLogin(page, credentials, jobId) {
 
     if (studentEntryEl) {
       logger.info('Role-selection page at index.php — clicking Student Login to complete login', { jobId, matric: jobMatrics.get(jobId) });
-      log(jobId, '🖱️  Entering student portal…', { status: 'info' });
+      log(jobId, 'Entering student portal…', { status: 'info' });
       await studentEntryEl.click({ force: true });
       await page.waitForSelector('a:has-text("My Courses")', { timeout: 30000 }).catch(() => null);
       logger.info('Student portal entered after role-selection click', { jobId, matric: jobMatrics.get(jobId),url: safeUrl(page.url()) });
@@ -430,7 +430,7 @@ async function dismissDashboardModal(page, jobId) {
 
   const modalText = await page.textContent(MODAL_SEL).catch(() => '');
   logger.info('Dashboard modal detected', { jobId, matric: jobMatrics.get(jobId),text: modalText.trim().slice(0, 80) });
-  log(jobId, '🪟 Dashboard modal detected — closing…', { status: 'info' });
+  log(jobId, 'Dashboard modal detected — closing…', { status: 'info' });
 
   const CLOSE_CANDIDATES = [
     'button:has-text("Close")',
@@ -490,8 +490,8 @@ async function dismissDashboardModal(page, jobId) {
 // offers nothing to assess). Both mean "skip", but the user should be told which.
 function describeNoPendingRows(courseCode, assessedCount) {
   return assessedCount > 0
-    ? `⏭️  ${courseCode} — already assessed, skipping`
-    : `⏭️  ${courseCode} — Lecturer not assigned (no assessable rows), skipping`;
+    ? `${courseCode} — already assessed, skipping`
+    : `${courseCode} — Lecturer not assigned (no assessable rows), skipping`;
 }
 
 // Rows on a course's assessment page look like "1. Dr Jane Doe Assess" or
@@ -505,7 +505,7 @@ function countLecturerRows(rowTexts) {
 // ─── Course discovery ─────────────────────────────────────────────────────────
 
 async function discoverCourses(page, jobId) {
-  log(jobId, '📋 Discovering registered courses…', { status: 'info' });
+  log(jobId, 'Discovering registered courses…', { status: 'info' });
 
   await page.waitForLoadState('domcontentloaded', { timeout: 15000 });
   await dismissDashboardModal(page, jobId);
@@ -805,7 +805,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
     jobTimedOut = true;
     logger.error('Job timeout — killing browser after 20 minutes', { jobId, matric: jobMatrics.get(jobId) });
     fatalError(jobId,
-      '❌ Job timed out after 20 minutes. The portal may be unresponsive — please try again later.'
+      'Job timed out after 20 minutes. The portal may be unresponsive — please try again later.'
     );
     jobManager.unlockMatric(matricForLock);
     if (browser) await browser.close().catch(() => null);
@@ -813,8 +813,8 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
   }, JOB_TIMEOUT_MS);
 
   try {
-    log(jobId, '🚀 Launching browser…', { status: 'info' });
-    if (dryRun) log(jobId, '🔍 DRY RUN mode — no forms will be submitted', { status: 'info' });
+    log(jobId, 'Launching browser…', { status: 'info' });
+    if (dryRun) log(jobId, 'DRY RUN mode — no forms will be submitted', { status: 'info' });
 
     browser = await chromium.launch({ headless: true });
 
@@ -841,7 +841,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
         if (isAllowedUrl(url)) return;
         logger.error('URL whitelist violation — killing job immediately', { jobId, matric: jobMatrics.get(jobId), url: safeUrl(url) });
         fatalError(jobId,
-          `❌ Security: bot navigated to an unauthorized domain and was stopped. URL: ${safeUrl(url)}`
+          `Security: bot navigated to an unauthorized domain and was stopped. URL: ${safeUrl(url)}`
         );
         jobManager.setJobStatus(jobId, 'error');
         if (browser) await browser.close().catch(() => null);
@@ -856,7 +856,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
     let loginOutcome = await handleLogin(page, credentials, jobId);
 
     if (loginOutcome.result === 'parent-session') {
-      log(jobId, '🔄 Parent session detected — clearing cookies and retrying login…', { status: 'info' });
+      log(jobId, 'Parent session detected — clearing cookies and retrying login…', { status: 'info' });
       await context.clearCookies();
       loginOutcome = await handleLogin(page, credentials, jobId);
     }
@@ -866,17 +866,17 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
       loginOutcome.result === 'parent-session'
     ) {
       fatalError(jobId,
-        '❌ Wrong matric number or password — please check your details and try again.'
+        'Wrong matric number or password — please check your details and try again.'
       );
       return;
     }
 
     if (loginOutcome.result === 'failure') {
-      fatalError(jobId, `❌ Login failed: ${loginOutcome.errorText ?? 'Could not reach the student portal.'}`);
+      fatalError(jobId, `Login failed: ${loginOutcome.errorText ?? 'Could not reach the student portal.'}`);
       return;
     }
 
-    log(jobId, '✅ Login successful', { status: 'success' });
+    log(jobId, 'Login successful', { status: 'success' });
 
     // ── Fix 3: verify the portal rendered the student dashboard ────────────────
     // Both student and parent dashboards use index.php — the URL alone cannot
@@ -886,7 +886,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
     //
     // page.$() checks DOM presence instantly (no visibility wait) so this takes
     // under 1 second regardless of sidebar accordion state.
-    log(jobId, '🔍 Verifying student dashboard…', { status: 'info' });
+    log(jobId, 'Verifying student dashboard…', { status: 'info' });
 
     const isStudentDashboard = await page.$(
       'a:has-text("My Courses"), a:has-text("Course Reg"), a:has-text("My Result")'
@@ -898,7 +898,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
            .map(a => a.innerText.trim())
       ).catch(() => []);
       fatalError(jobId,
-        `❌ Portal served parent dashboard after login. ` +
+        `Portal served parent dashboard after login. ` +
         `URL: ${safeUrl(page.url())}. ` +
         `Visible links: ${visibleLinks.slice(0, 15).join(' | ')}. ` +
         `Check server logs for "Login POST data sent to portal" and "Role-selection page at index.php" ` +
@@ -907,18 +907,18 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
       return;
     }
 
-    log(jobId, '✅ Student dashboard confirmed', { status: 'success' });
+    log(jobId, 'Student dashboard confirmed', { status: 'success' });
     // ── End Fix 3 ──────────────────────────────────────────────────────────────
 
     // ── Course discovery (Opt 1 semester filter runs inside) ────────────────
     const courses = await discoverCourses(page, jobId);
 
     if (courses.length === 0) {
-      fatalError(jobId, '❌ No courses found — sidebar structure may have changed, or account has no registered courses.');
+      fatalError(jobId, 'No courses found — sidebar structure may have changed, or account has no registered courses.');
       return;
     }
 
-    log(jobId, `📋 Found ${courses.length} course(s) to process`, { status: 'info', count: courses.length });
+    log(jobId, `Found ${courses.length} course(s) to process`, { status: 'info', count: courses.length });
 
     const batchStatus = await tryBatchStatusCheck();
 
@@ -927,7 +927,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
         if (status === 'done') {
           const course = courses.find(c => c.code === code);
           if (course) {
-            log(jobId, `⏭️  ${code} — already assessed, skipping`, { status: 'skipped', courseCode: code });
+            log(jobId, `${code} — already assessed, skipping`, { status: 'skipped', courseCode: code });
             skipped++;
           }
         }
@@ -951,7 +951,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
         } catch (navErr) {
           if (/cloudflare/i.test(navErr.message) && !inRetryPass) {
             log(jobId,
-              `☁️  ${course.code} — Cloudflare blocked, queued for end-of-run retry`,
+              `${course.code} — Cloudflare blocked, queued for end-of-run retry`,
               { status: 'info', courseCode: course.code }
             );
             retryQueue.push(course);
@@ -972,7 +972,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
           'tr', els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim())
         ).catch(() => []);
         if (countLecturerRows(rowTexts) === 0) {
-          log(jobId, `ℹ️  ${course.code} — Lecturer not assigned (only Teaching Environment is assessable)`, {
+          log(jobId, `${course.code} — Lecturer not assigned (only Teaching Environment is assessable)`, {
             status: 'info', courseCode: course.code, notice: 'lecturer_not_assigned',
           });
         }
@@ -1103,7 +1103,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
               return [...new Set(inputs.map(i => i.name))].filter(Boolean);
             }, formHandle);
 
-            log(jobId, `📝 ${course.code} — ${groupNames.length} question(s), rating ${targetRating}`, {
+            log(jobId, `${course.code} — ${groupNames.length} question(s), rating ${targetRating}`, {
               status: 'info', courseCode: course.code,
             });
 
@@ -1129,7 +1129,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
 
             if (missingGroups > 0) {
               log(jobId,
-                `⚠️ ${course.code} — ${missingGroups}/${groupNames.length} question(s) had no option for rating "${targetRating}"`,
+                `${course.code} — ${missingGroups}/${groupNames.length} question(s) had no option for rating "${targetRating}"`,
                 { status: 'warn', courseCode: course.code }
               );
             }
@@ -1205,7 +1205,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
                 submissionVerified = true;
               } else {
                 log(jobId,
-                  `⚠️ ${course.code} — no success signal after submit (portal may not have saved)`,
+                  `${course.code} — no success signal after submit (portal may not have saved)`,
                   { status: 'warn', courseCode: course.code }
                 );
               }
@@ -1213,7 +1213,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
             } else {
               submissionVerified = true; // dry run counts as verified
               log(jobId,
-                `🔍 DRY RUN — Would submit ${course.code} with rating ${targetRating} — skipped`,
+                `DRY RUN — Would submit ${course.code} with rating ${targetRating} — skipped`,
                 { status: 'info', courseCode: course.code, dryRun: true }
               );
             }
@@ -1225,11 +1225,11 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
           }
 
           if (submissionVerified) {
-            log(jobId, `✅ ${course.code} — one assessment row complete`, {
+            log(jobId, `${course.code} — one assessment row complete`, {
               status: 'complete', courseCode: course.code,
             });
           } else {
-            log(jobId, `⚠️ ${course.code} — submission unconfirmed, will retry remaining students`, {
+            log(jobId, `${course.code} — submission unconfirmed, will retry remaining students`, {
               status: 'warn', courseCode: course.code,
             });
           }
@@ -1243,7 +1243,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
         // This catches cases where isVisible returned false mid-AJAX-update.
         const leftover = await assessmentPage.locator(effectiveSel).count();
         if (leftover > 0 && !inRetryPass) {
-          log(jobId, `⚠️ ${course.code} — loop exited with ${leftover} student(s) still pending, queuing for retry`, {
+          log(jobId, `${course.code} — loop exited with ${leftover} student(s) still pending, queuing for retry`, {
             status: 'warn', courseCode: course.code, leftover,
           });
           retryQueue.push(course);
@@ -1254,7 +1254,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
         completed++;
         consecutiveFails = 0;
         progress(jobId, completed, courses.length, skipped);
-        log(jobId, `✅ ${course.code} — all assessments done`, {
+        log(jobId, `${course.code} — all assessments done`, {
           status: 'complete', courseCode: course.code,
         });
 
@@ -1265,14 +1265,14 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
           retryQueue.push(course);
           consecutiveFails = 0;
           log(jobId,
-            `⏳ ${course.code} — navigation error, queued for end-of-run retry`,
+            `${course.code} — navigation error, queued for end-of-run retry`,
             { status: 'info', courseCode: course.code }
           );
           logger.warn('Course queued for retry', { jobId, matric: jobMatrics.get(jobId),course: course.code, error: courseErr.message });
         } else {
           failed++;
           consecutiveFails++;
-          log(jobId, `⚠️  ${course.code} — error: ${courseErr.message}`, {
+          log(jobId, `${course.code} — error: ${courseErr.message}`, {
             status: 'failed', courseCode: course.code,
           });
           logger.error('Course assessment failed', {
@@ -1291,7 +1291,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
     for (const course of courses) {
       if (batchStatus !== null && batchStatus.get(course.code) === 'done') continue;
       if (consecutiveFails >= 5) {
-        fatalError(jobId, '❌ 5 consecutive failures — aborting. Check the portal manually.');
+        fatalError(jobId, '5 consecutive failures — aborting. Check the portal manually.');
         break;
       }
       await processCourse(course);
@@ -1301,7 +1301,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
     // ── Retry pass ─────────────────────────────────────────────────────────────
     if (retryQueue.length > 0) {
       log(jobId,
-        `🔄 All other courses done — retrying ${retryQueue.length} course(s) that had navigation errors (10s pause)…`,
+        `All other courses done — retrying ${retryQueue.length} course(s) that had navigation errors (10s pause)…`,
         { status: 'info' }
       );
       await new Promise(resolve => setTimeout(resolve, 10000));
@@ -1310,7 +1310,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
 
       for (const course of retryQueue) {
         if (consecutiveFails >= 5) {
-          fatalError(jobId, '❌ 5 consecutive failures in retry pass — aborting.');
+          fatalError(jobId, '5 consecutive failures in retry pass — aborting.');
           break;
         }
         await processCourse(course);
@@ -1325,11 +1325,11 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
 
     if (dryRun) {
       log(jobId,
-        '🔍 DRY RUN complete — no forms were submitted. Run again without dryRun: true to submit for real.',
+        'DRY RUN complete — no forms were submitted. Run again without dryRun: true to submit for real.',
         { status: 'info', dryRun: true }
       );
     } else {
-      log(jobId, `🎉 All done — ${completed} completed, ${skipped} skipped, ${failed} failed`,
+      log(jobId, `All done — ${completed} completed, ${skipped} skipped, ${failed} failed`,
         { status: 'info' }
       );
     }
@@ -1344,7 +1344,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
 
   } catch (outerErr) {
     if (!jobTimedOut) {
-      fatalError(jobId, `❌ Unexpected error: ${outerErr.message}`, outerErr);
+      fatalError(jobId, `Unexpected error: ${outerErr.message}`, outerErr);
       jobManager.setJobStatus(jobId, 'error');
     }
 
