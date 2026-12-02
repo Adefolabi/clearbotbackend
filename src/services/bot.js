@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
 const jobManager   = require('./jobManager');
 const { Run, getCurrentSemester } = require('./db');
 const logger       = require('../utils/logger');
+const { track }    = require('./analytics');
 
 const PORTAL_URL = 'https://bowenstudent.bowen.edu.ng/v2/dashboard2.php';
 
@@ -52,6 +53,7 @@ function progress(jobId, completed, total, skipped) {
 function fatalError(jobId, message, err) {
   jobManager.emit(jobId, { type: 'error', message, fatal: true, timestamp: new Date().toISOString() });
   logger.error(message, { jobId, matric: jobMatrics.get(jobId), error: err?.message });
+  track('assessment_failed', { jobId, meta: { reason: String(message).slice(0, 200) } });
 }
 
 // ── Opt 4: Tiered delay configuration ─────────────────────────────────────────
@@ -1322,6 +1324,7 @@ async function runAssessmentBot(jobId, credentials, ratings, dryRun = false) {
     const summary = { completed, skipped, failed, dryRun };
 
     jobManager.emit(jobId, { type: 'complete', summary, timestamp: new Date().toISOString() });
+    track('assessment_completed', { jobId, meta: { completed, skipped, failed, dryRun } });
 
     if (dryRun) {
       log(jobId,

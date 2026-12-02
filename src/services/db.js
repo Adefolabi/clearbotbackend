@@ -59,6 +59,21 @@ const freeTesterSchema = new mongoose.Schema({
 
 const FreeTester = mongoose.model('FreeTester', freeTesterSchema);
 
+// ─── Event Schema ─────────────────────────────────────────────────────────────
+// Lightweight analytics: one row per funnel event (page views, payment popup, bot
+// start/finish). Never holds passwords. Auto-deleted after 180 days.
+
+const eventSchema = new mongoose.Schema({
+  type:   { type: String, required: true, index: true },
+  sid:    { type: String },                       // anonymous browser session id (frontend events)
+  matric: { type: String, uppercase: true, trim: true },
+  jobId:  { type: String },
+  meta:   { type: mongoose.Schema.Types.Mixed },  // small, flat, non-sensitive
+  at:     { type: Date, default: Date.now, index: true, expires: 60 * 60 * 24 * 180 },
+});
+
+const Event = mongoose.model('Event', eventSchema);
+
 // ─── Semester Helper ──────────────────────────────────────────────────────────
 
 const SEMESTER_RE = /^\d{4}_\d{4}_(1st|2nd)$/;
@@ -99,4 +114,4 @@ function getCurrentSemester() {
   }
 }
 
-module.exports = { connectDB, Run, FreeTester, getCurrentSemester };
+module.exports = { connectDB, Run, FreeTester, Event, getCurrentSemester };

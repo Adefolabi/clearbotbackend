@@ -6,6 +6,7 @@ const rateLimit  = require('express-rate-limit');
 const { Run, getCurrentSemester } = require('../services/db');
 const logger     = require('../utils/logger');
 const { isFreeMatric } = require('../utils/freeAccess');
+const { track } = require('../services/analytics');
 
 const MATRIC_PATTERN = /^[A-Za-z]{2}\d{2}[A-Za-z]{3}\d{4}$/;
 const EMAIL_PATTERN  = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -19,7 +20,7 @@ function safeEqual(a, b) {
 const router = express.Router();
 
 const PAYSTACK_API = 'https://api.paystack.co';
-const AMOUNT_KOBO  = 150000; // ₦1,500
+const { AMOUNT_KOBO } = require('../utils/pricing'); // ₦1,500
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -132,6 +133,7 @@ router.post('/initiate', bypassIfAlreadyPaid, initLimiter, async (req, res) => {
     }
 
     logger.info('Paystack transaction initialised', { matric, semester, reference });
+    track('payment_initiated', { matric, meta: { reference } });
 
     return res.status(200).json({
       reference,
