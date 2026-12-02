@@ -135,6 +135,36 @@ router.post('/start', startRateLimiter, async (req, res) => {
   }
 });
 
+// ─── GET /api/assessment/status/:jobId ────────────────────────────────────────
+// Lets the site decide whether a run saved in the browser can be resumed after the
+// student left. The unguessable jobId is the capability; nothing sensitive is returned.
+//   → { status: 'running' | 'done' | 'error', startedAt, summary? }   (404 if gone)
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const statusLimiter = rateLimit({
+  windowMs:        60 * 1000,
+  max:             60,
+  standardHeaders: true,
+  legacyHeaders:   false,
+  message: { error: 'Too many requests' },
+});
+
+router.get('/status/:jobId', statusLimiter, (req, res) => {
+  const { jobId } = req.params;
+  const job = UUID_RE.test(jobId) ? jobManager.getJob(jobId) : null;
+  if (!job) return res.status(404).json({ error: 'Job not found' });
+
+  const complete = job.log.find(e => e.type === 'complete');
+  let status;
+  if (complete)                   status = 'done';
+  else if (job.status === 'queued' || job.status === 'running') status = 'running';
+  else                            status = 'error'; // ended without a completion event
+
+  res.set('Cache-Control', 'no-store');
+  return res.json({ status, startedAt: job.createdAt, ...(complete ? { summary: complete.summary } : {}) });
+});
+
 // ─── GET /api/assessment/progress/:jobId  (SSE) ───────────────────────────────
 
 router.get('/progress/:jobId', (req, res) => {
