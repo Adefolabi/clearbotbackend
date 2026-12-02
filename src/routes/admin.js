@@ -13,7 +13,8 @@ const crypto    = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { FreeTester, Event, Run } = require('../services/db');
 const { computeStats } = require('../services/stats');
-const { envFreeMatrics } = require('../utils/freeAccess');
+const { envFreeMatrics, paymentsPaused } = require('../utils/freeAccess');
+const promo = require('../services/promo');
 const logger    = require('../utils/logger');
 
 const MATRIC_PATTERN = /^[A-Za-z]{2}\d{2}[A-Za-z]{3}\d{4}$/;
@@ -57,6 +58,42 @@ router.get('/stats', async (req, res) => {
     return res.json(computeStats(events, runs, { days }));
   } catch (err) {
     logger.error('Admin stats failed', { error: err.message });
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /api/admin/promo → current free-spot numbers plus who holds them.
+router.get('/promo', async (req, res) => {
+  try {
+    const [p, claims] = await Promise.all([promo.getPromo(), promo.recentClaims()]);
+    return res.json({ ...p, paymentsPausedEnv: paymentsPaused(), claims });
+  } catch (err) {
+    logger.error('Admin promo read failed', { error: err.message });
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PUT /api/admin/promo  body { freeLimit?: int, delta?: int, active?: bool }
+//   freeLimit sets the total number of free spots; delta adds/removes spots;
+//   active=false ends the free offer (everyone pays), active=true resumes it.
+router.put('/promo', async (req, res) => {
+  const { freeLimit, delta, active } = req.body || {};
+  const isInt = v => v === undefined || Number.isInteger(v);
+  if (!isInt(freeLimit) || !isInt(delta) || (active !== undefined && typeof active !== 'boolean')) {
+    return res.status(400).json({ error: 'freeLimit and delta must be integers; active must be a boolean' });
+  }
+  if (freeLimit === undefined && delta === undefined && active === undefined) {
+    return res.status(400).json({ error: 'Provide freeLimit, delta or active' });
+  }
+  if (freeLimit !== undefined && (freeLimit < 0 || freeLimit > promo.MAX_LIMIT)) {
+    return res.status(400).json({ error: `freeLimit must be between 0 and ${promo.MAX_LIMIT}` });
+  }
+  try {
+    const p = await promo.updatePromo({ freeLimit, delta, active });
+    logger.info('Admin: promo updated', { limit: p.limit, active: p.active });
+    return res.json({ ...p, paymentsPausedEnv: paymentsPaused() });
+  } catch (err) {
+    logger.error('Admin promo update failed', { error: err.message });
     return res.status(500).json({ error: 'Internal server error' });
   }
 });
