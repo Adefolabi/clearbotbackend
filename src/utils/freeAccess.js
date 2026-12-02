@@ -32,7 +32,9 @@ async function isFreeMatric(matricNumber) {
   try {
     // Required lazily so tests can stub services/db before this runs.
     const { FreeTester } = require('../services/db');
-    return Boolean(await FreeTester.exists({ matricNumber: matric }));
+    if (await FreeTester.exists({ matricNumber: matric })) return true;
+    // Holds a spot from the "first N students free" promo (see services/promo.js).
+    return await require('../services/promo').hasClaim(matric);
   } catch (err) {
     logger.error('Free-tester lookup failed — treating as not free', { error: err.message });
     return false;

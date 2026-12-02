@@ -59,6 +59,25 @@ const freeTesterSchema = new mongoose.Schema({
 
 const FreeTester = mongoose.model('FreeTester', freeTesterSchema);
 
+// ─── Promo (free first-N users) ───────────────────────────────────────────────
+// One settings document ("promo") holds the free-spot limit, an on/off switch and a
+// running count of claimed spots; FreeClaim records which matrics hold a spot.
+// Both are controlled from the admin dashboard — no redeploy needed.
+
+const promoSettingSchema = new mongoose.Schema({
+  key:       { type: String, required: true, unique: true },
+  freeLimit: { type: Number, default: 20, min: 0 },
+  active:    { type: Boolean, default: true },
+  claimed:   { type: Number, default: 0, min: 0 },
+});
+const PromoSetting = mongoose.model('PromoSetting', promoSettingSchema);
+
+const freeClaimSchema = new mongoose.Schema({
+  matricNumber: { type: String, required: true, unique: true, uppercase: true, trim: true },
+  claimedAt:    { type: Date, default: Date.now },
+});
+const FreeClaim = mongoose.model('FreeClaim', freeClaimSchema);
+
 // ─── Event Schema ─────────────────────────────────────────────────────────────
 // Lightweight analytics: one row per funnel event (page views, payment popup, bot
 // start/finish). Never holds passwords. Auto-deleted after 180 days.
@@ -114,4 +133,4 @@ function getCurrentSemester() {
   }
 }
 
-module.exports = { connectDB, Run, FreeTester, Event, getCurrentSemester };
+module.exports = { connectDB, Run, FreeTester, Event, PromoSetting, FreeClaim, getCurrentSemester };

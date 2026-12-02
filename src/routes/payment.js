@@ -7,6 +7,7 @@ const { Run, getCurrentSemester } = require('../services/db');
 const logger     = require('../utils/logger');
 const { isFreeMatric } = require('../utils/freeAccess');
 const { track } = require('../services/analytics');
+const promo = require('../services/promo');
 
 const MATRIC_PATTERN = /^[A-Za-z]{2}\d{2}[A-Za-z]{3}\d{4}$/;
 const EMAIL_PATTERN  = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -64,6 +65,12 @@ async function bypassIfAlreadyPaid(req, res, next) {
         return res.status(200).json({ alreadyPaid: true });
       }
     } catch (_) { /* DB error — fall through to normal flow */ }
+    // "First N free" promo: skip payment while spots remain. The spot itself is only
+    // taken when the run actually starts (see assessment.js).
+    if (await promo.isOpen()) {
+      logger.info('Payment initiate: free promo open, skipping payment', { matric });
+      return res.status(200).json({ alreadyPaid: true });
+    }
   }
   next();
 }

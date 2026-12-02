@@ -9,6 +9,7 @@ const { validateStartRequest } = require('../utils/validate');
 const logger     = require('../utils/logger');
 const { isFreeMatric } = require('../utils/freeAccess');
 const { track }  = require('../services/analytics');
+const promo      = require('../services/promo');
 const { Run, getCurrentSemester } = require('../services/db');
 
 const router = express.Router();
@@ -72,7 +73,7 @@ router.post('/start', startRateLimiter, async (req, res) => {
     }
 
     let paymentRecord = null;
-    const freeAccess = await isFreeMatric(matricNumber);
+    let freeAccess = await isFreeMatric(matricNumber);
     if (freeAccess) {
       logger.info('Start: free-access matric, skipping payment check', { matric: logger.maskMatric(matricNumber) });
     } else if (process.env.PAYSTACK_SECRET_KEY) {
@@ -82,7 +83,13 @@ router.post('/start', startRateLimiter, async (req, res) => {
         paid:         true,
       });
       if (!paymentRecord) {
-        return res.status(402).json({ error: 'Payment required' });
+        // Not paid: try to take one of the free promo spots (only consumed here, never
+        // for someone who already paid).
+        if (await promo.tryClaim(matricNumber.trim().toUpperCase())) {
+          freeAccess = true;
+        } else {
+          return res.status(402).json({ error: 'Payment required' });
+        }
       }
     }
 

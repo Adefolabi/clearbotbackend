@@ -99,6 +99,46 @@ class FreeTester {
 }
 FreeTester.reset();
 
+// ─── In-memory stand-ins for the promo models ────────────────────────────────
+// The real default is "active, 20 spots"; tests default to inactive so the existing
+// paywall tests are unaffected, and promo tests switch it on via the admin API.
+class PromoSetting {
+  static async findOneAndUpdate(q, update) {
+    if (PromoSetting.fail) throw new Error('simulated DB failure');
+    if (!PromoSetting.doc) {
+      PromoSetting.doc = { key: 'promo', freeLimit: 20, active: false, claimed: 0 };
+    }
+    const d = PromoSetting.doc;
+    if (q.$expr && !(d.active === q.active && d.claimed < d.freeLimit)) return null;
+    if (update.$inc) for (const [k, v] of Object.entries(update.$inc)) d[k] += v;
+    if (update.$set) Object.assign(d, update.$set);
+    return { ...d };
+  }
+  static reset() { PromoSetting.doc = null; PromoSetting.fail = false; }
+}
+PromoSetting.reset();
+
+class FreeClaim {
+  constructor(fields = {}) { Object.assign(this, { claimedAt: new Date() }, fields); }
+  async save() {
+    if (FreeClaim.docs.some(d => d.matricNumber === this.matricNumber)) {
+      throw Object.assign(new Error('duplicate'), { code: 11000 });
+    }
+    FreeClaim.docs.push(this);
+    return this;
+  }
+  static async exists(q) {
+    return FreeClaim.docs.some(d => d.matricNumber === q.matricNumber) ? { _id: 'x' } : null;
+  }
+  static find() {
+    const docs = FreeClaim.docs.map(({ matricNumber, claimedAt }) => ({ matricNumber, claimedAt }));
+    const chain = { sort: () => chain, limit: () => chain, lean: () => Promise.resolve(docs) };
+    return chain;
+  }
+  static reset() { FreeClaim.docs = []; }
+}
+FreeClaim.reset();
+
 // ─── Bot stub ─────────────────────────────────────────────────────────────────
 const bot = { calls: [], hang: false };
 function runAssessmentBot(jobId, credentials, ratings, dryRun) {
@@ -111,7 +151,7 @@ function runAssessmentBot(jobId, credentials, ratings, dryRun) {
 }
 
 stubModule('services/db.js', {
-  connectDB: async () => {}, Run, FreeTester, Event, getCurrentSemester: () => SEMESTER,
+  connectDB: async () => {}, Run, FreeTester, Event, PromoSetting, FreeClaim, getCurrentSemester: () => SEMESTER,
 });
 stubModule('services/bot.js', { runAssessmentBot });
 
@@ -169,4 +209,4 @@ function withEnv(vars) {
   return () => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } };
 }
 
-module.exports = { Run, FreeTester, Event, bot, paystack, SEMESTER, listen, close, request, sign, withEnv, jobManager: () => require(path.join(SRC, 'services', 'jobManager')) };
+module.exports = { Run, FreeTester, Event, PromoSetting, FreeClaim, bot, paystack, SEMESTER, listen, close, request, sign, withEnv, jobManager: () => require(path.join(SRC, 'services', 'jobManager')) };
