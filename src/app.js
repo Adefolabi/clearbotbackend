@@ -6,6 +6,7 @@ const assessmentRoutes = require('./routes/assessment');
 const paymentRoutes    = require('./routes/payment');
 const healthRoutes     = require('./routes/health');
 const adminRoutes      = require('./routes/admin');
+const trackRoutes      = require('./routes/track');
 const logger    = require('./utils/logger');
 
 const app  = express();
@@ -57,6 +58,7 @@ app.use('/api/assessment', assessmentRoutes);
 app.use('/api/payment',    paymentRoutes);
 app.use('/api/health',     healthRoutes);
 app.use('/api/admin',      adminRoutes);
+app.use('/api/track',      trackRoutes);
 
 // ─── 404 handler ─────────────────────────────────────────────────────────────
 app.use((req, res) => {

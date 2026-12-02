@@ -46,9 +46,31 @@ class Run {
     Object.assign(doc, update);
     return doc;
   }
+  static find(q = {}) {
+    const since = q.createdAt?.$gte;
+    const docs = Run.docs.filter(d => !since || d.createdAt >= since);
+    const chain = { limit: () => chain, lean: () => Promise.resolve(docs.map(d => ({ ...d }))) };
+    return chain;
+  }
   static reset() { Run.docs = []; Run.failFind = false; Run.failSave = false; }
 }
 Run.reset();
+
+// ─── In-memory stand-in for the Mongoose Event model ─────────────────────────
+class Event {
+  static async create(fields) {
+    if (Event.fail) throw new Error('simulated DB failure');
+    Event.docs.push({ ...fields });
+  }
+  static find(q = {}) {
+    const since = q.at?.$gte;
+    const docs = Event.docs.filter(d => !since || d.at >= since);
+    const chain = { limit: () => chain, lean: () => Promise.resolve(docs.map(d => ({ ...d }))) };
+    return chain;
+  }
+  static reset() { Event.docs = []; Event.fail = false; }
+}
+Event.reset();
 
 // ─── In-memory stand-in for the Mongoose FreeTester model ────────────────────
 class FreeTester {
@@ -89,7 +111,7 @@ function runAssessmentBot(jobId, credentials, ratings, dryRun) {
 }
 
 stubModule('services/db.js', {
-  connectDB: async () => {}, Run, FreeTester, getCurrentSemester: () => SEMESTER,
+  connectDB: async () => {}, Run, FreeTester, Event, getCurrentSemester: () => SEMESTER,
 });
 stubModule('services/bot.js', { runAssessmentBot });
 
@@ -147,4 +169,4 @@ function withEnv(vars) {
   return () => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } };
 }
 
-module.exports = { Run, FreeTester, bot, paystack, SEMESTER, listen, close, request, sign, withEnv, jobManager: () => require(path.join(SRC, 'services', 'jobManager')) };
+module.exports = { Run, FreeTester, Event, bot, paystack, SEMESTER, listen, close, request, sign, withEnv, jobManager: () => require(path.join(SRC, 'services', 'jobManager')) };

@@ -11,7 +11,8 @@
 const express   = require('express');
 const crypto    = require('crypto');
 const rateLimit = require('express-rate-limit');
-const { FreeTester } = require('../services/db');
+const { FreeTester, Event, Run } = require('../services/db');
+const { computeStats } = require('../services/stats');
 const { envFreeMatrics } = require('../utils/freeAccess');
 const logger    = require('../utils/logger');
 
@@ -22,7 +23,7 @@ const router = express.Router();
 // Slows down secret guessing; generous enough for normal admin use.
 router.use(rateLimit({
   windowMs:        15 * 60 * 1000,
-  max:             30,
+  max:             100, // dashboard auto-refreshes; the secret is high-entropy so this is still safe
   standardHeaders: true,
   legacyHeaders:   false,
   message: { error: 'Too many requests' },
@@ -40,6 +41,24 @@ router.use((req, res, next) => {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   next();
+});
+
+// GET /api/admin/stats?days=30 → funnel, payments, assessments, drop-offs, daily series.
+router.get('/stats', async (req, res) => {
+  const days = Math.min(90, Math.max(1, Number.parseInt(req.query.days, 10) || 30));
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  try {
+    const [events, runs] = await Promise.all([
+      Event.find({ at: { $gte: since } }, { _id: 0, type: 1, sid: 1, matric: 1, jobId: 1, meta: 1, at: 1 })
+        .limit(100000).lean(),
+      Run.find({ createdAt: { $gte: since } }, { _id: 0, matricNumber: 1, paid: 1, paidAt: 1, createdAt: 1 })
+        .lean(),
+    ]);
+    return res.json(computeStats(events, runs, { days }));
+  } catch (err) {
+    logger.error('Admin stats failed', { error: err.message });
+    return res.status(500).json({ error: 'Internal server error' });
+  }
 });
 
 router.get('/testers', async (req, res) => {

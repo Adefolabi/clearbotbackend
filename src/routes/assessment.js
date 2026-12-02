@@ -8,6 +8,7 @@ const { runAssessmentBot } = require('../services/bot');
 const { validateStartRequest } = require('../utils/validate');
 const logger     = require('../utils/logger');
 const { isFreeMatric } = require('../utils/freeAccess');
+const { track }  = require('../services/analytics');
 const { Run, getCurrentSemester } = require('../services/db');
 
 const router = express.Router();
@@ -111,6 +112,9 @@ router.post('/start', startRateLimiter, async (req, res) => {
       jobManager.unlockMatric(matricNumber);
     });
 
+    track('assessment_started', {
+      jobId, matric: matricNumber.toUpperCase(), meta: { free: freeAccess, dryRun },
+    });
     logger.info('Assessment job queued', { jobId, matric: logger.maskMatric(matricNumber), dryRun });
     return res.status(200).json({ jobId });
 
